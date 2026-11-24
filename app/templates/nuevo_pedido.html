@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Registrar pedido</h1>
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Cliente <input name="cliente" required placeholder="Nombre ficticio del cliente"></label>
+  <label>Sucursal
+    <select name="sucursal_id">
+      {% for b in branches %}<option value="{{ b.id }}" {% if user.sucursal_id==b.id %}selected{% endif %}>{{ b.nombre }}</option>{% endfor %}
+    </select>
+  </label>
+  <h2>Productos</h2>
+  {% for i in range(3) %}
+  <div class="line">
+    <select name="sku">
+      <option value="">— producto —</option>
+      {% for p in products %}<option value="{{ p.sku }}">{{ p.sku }} · {{ p.nombre }} (${{ "{:,.2f}".format(p.precio) }})</option>{% endfor %}
+    </select>
+    <input type="number" name="cantidad" min="0" value="{{ 1 if i == 0 else 0 }}" class="qty">
+  </div>
+  {% endfor %}
+  <button class="primary">Registrar pedido</button>
+</form>
+{% endblock %}

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+respaldos/
+app/static/uploads/
+.env
+*.publishsettings
+VERSION
+.pytest_cache/
+.ruff_cache/

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Inventario por sucursal</h1>
+<form class="filters" method="get">
+  <select name="sucursal" onchange="this.form.submit()">
+    {% for b in branches %}<option value="{{ b.id }}" {% if b.id==suc %}selected{% endif %}>{{ b.nombre }} — {{ b.ciudad }}</option>{% endfor %}
+  </select>
+  <noscript><button>Ver</button></noscript>
+</form>
+{% if not can_edit %}<p class="muted">Solo lectura: tu rol no puede modificar el inventario de esta sucursal.</p>{% endif %}
+<table>
+  <thead><tr><th>SKU</th><th>Producto</th><th class="num">Existencia</th><th>Última actualización (UTC)</th>{% if can_edit %}<th>Ajustar</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="{% if r.cantidad == 0 %}agotado{% elif r.cantidad < 5 %}bajo{% endif %}">
+      <td class="mono">{{ r.producto.sku }}</td>
+      <td>{{ r.producto.nombre }}</td>
+      <td class="num">{{ r.cantidad }}</td>
+      <td>{{ r.actualizado.strftime('%Y-%m-%d %H:%M') if r.actualizado else '' }}</td>
+      {% if can_edit %}
+      <td>
+        <form method="post" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="sku" value="{{ r.producto.sku }}">
+          <input type="hidden" name="sucursal_id" value="{{ suc }}">
+          <input type="number" name="cantidad" min="0" value="{{ r.cantidad }}" class="qty">
+          <button>Guardar</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

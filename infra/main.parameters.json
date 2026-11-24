@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "prefix": { "value": "tecnosol" },
+    "appServiceSku": { "value": "B1" },
+    "pgAdminLogin": { "value": "tsadmin" },
+    "alertEmail": { "value": "TU_CORREO@itleon.edu.mx" }
+  }
+}

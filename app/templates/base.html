@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}TecnoSoluciones Global{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">TS</span> TecnoSoluciones Global</div>
+  {% if user %}
+  <nav>
+    <a href="{{ url_for('main.productos') }}">Catálogo</a>
+    <a href="{{ url_for('main.inventario') }}">Inventario</a>
+    <a href="{{ url_for('main.pedidos') }}">Pedidos</a>
+    {% if user.rol == 'admin' %}<a href="{{ url_for('main.auditoria') }}">Auditoría</a>{% endif %}
+  </nav>
+  <div class="who">
+    {{ user.nombre }} <span class="tag">{{ user.rol }}</span>
+    <form method="post" action="{{ url_for('main.logout') }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="link">Salir</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer>Prototipo académico · datos ficticios · versión {{ version }}</footer>
+</body>
+</html>

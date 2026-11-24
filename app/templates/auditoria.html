@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row"><h1>Bitácora de auditoría</h1>
+<form method="post" action="{{ url_for('main.respaldo') }}" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="primary">Generar respaldo ahora</button>
+</form></div>
+<p class="muted">Últimos 200 eventos de la aplicación. Los eventos de la plataforma (quién creó o modificó recursos) están en el Registro de actividad de Azure.</p>
+<table>
+  <thead><tr><th>Fecha (UTC)</th><th>Usuario</th><th>Acción</th><th>Detalle</th><th>IP</th></tr></thead>
+  <tbody>
+  {% for l in logs %}
+    <tr class="{% if 'denegado' in l.accion or 'fallido' in l.accion %}bajo{% endif %}">
+      <td>{{ l.creado.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+      <td>{{ l.usuario or '—' }}</td>
+      <td class="mono">{{ l.accion }}</td>
+      <td>{{ l.detalle or '' }}</td>
+      <td class="mono">{{ l.ip or '' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

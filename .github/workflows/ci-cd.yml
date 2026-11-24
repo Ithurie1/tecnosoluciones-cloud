@@ -1,0 +1,93 @@
+# Pipeline CI/CD de TecnoSoluciones Global
+# Etapas: commit -> construcción -> pruebas -> despliegue -> verificación (smoke test)
+#
+# Configuración única en GitHub (Settings > Secrets and variables > Actions):
+#   Secret   AZURE_WEBAPP_PUBLISH_PROFILE : contenido del perfil de publicación de la Web App
+#   Variable AZURE_WEBAPP_NAME            : nombre de la Web App (salida webAppName de Bicep)
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-test:
+    name: Construcción y pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Análisis estático (ruff)
+        run: ruff check app tests scripts
+
+      - name: Pruebas automatizadas (pytest)
+        run: pytest -v --junitxml=reporte-pruebas.xml
+
+      - name: Publicar reporte de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-pruebas
+          path: reporte-pruebas.xml
+
+      - name: Empaquetar aplicación
+        run: |
+          echo "${GITHUB_SHA::7}" > VERSION
+          zip -r app.zip app wsgi.py startup.sh requirements.txt VERSION -x "*/__pycache__/*"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquete-app
+          path: app.zip
+
+  deploy:
+    name: Despliegue a Azure App Service
+    needs: build-test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: produccion
+      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquete-app
+
+      - name: Desplegar
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: app.zip
+
+      - name: Verificación post-despliegue (smoke test)
+        run: |
+          URL="https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/health"
+          VERSION="${GITHUB_SHA::7}"
+          for i in $(seq 1 30); do
+            BODY=$(curl -s --max-time 10 "$URL" || true)
+            echo "Intento $i: $BODY"
+            if echo "$BODY" | grep -q "\"version\":\"$VERSION\"" && echo "$BODY" | grep -q '"status":"ok"'; then
+              echo "Despliegue verificado: versión $VERSION en línea"; exit 0
+            fi
+            sleep 10
+          done
+          echo "La nueva versión no respondió correctamente"; exit 1

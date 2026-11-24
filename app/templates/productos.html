@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Catálogo de productos</h1>
+<form class="filters" method="get">
+  <input name="q" placeholder="Buscar por nombre o SKU" value="{{ request.args.get('q','') }}">
+  <select name="categoria">
+    <option value="">Todas las categorías</option>
+    {% for c in cats %}<option {% if request.args.get('categoria')==c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+  </select>
+  <button>Filtrar</button>
+</form>
+<table>
+  <thead><tr><th></th><th>SKU</th><th>Producto</th><th>Categoría</th><th class="num">Precio</th><th class="num">Existencia total</th>{% if user.rol=='admin' %}<th>Imagen</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for p in items %}
+    <tr>
+      <td>{% if p.imagen_url %}<img class="thumb" src="{{ p.imagen_url }}" alt="">{% endif %}</td>
+      <td class="mono">{{ p.sku }}</td>
+      <td>{{ p.nombre }}</td>
+      <td>{{ p.categoria }}</td>
+      <td class="num">${{ "{:,.2f}".format(p.precio) }}</td>
+      <td class="num">{{ stock.get(p.id, 0) }}</td>
+      {% if user.rol=='admin' %}
+      <td>
+        <form method="post" action="{{ url_for('main.subir_imagen', sku=p.sku) }}" enctype="multipart/form-data" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="file" name="imagen" accept="image/*">
+          <button>Subir</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="7">Sin resultados.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
