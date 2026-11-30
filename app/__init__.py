@@ -7,27 +7,38 @@ entorno para que el mismo código funcione en local (SQLite) y en Azure
 import logging
 import os
 
-from flask import Flask
+import flask
 
 from .models import db
 
+log = logging.getLogger("app")
+_telemetry_ready = False
 
-def _configure_logging(app: Flask) -> None:
+
+def _configure_telemetry() -> None:
+    """Activa Application Insights UNA sola vez y ANTES de crear la app.
+
+    La instrumentación de OpenTelemetry reemplaza la clase flask.Flask; por eso
+    la app se crea después con flask.Flask (ya instrumentada). Así se registran
+    las solicitudes y el CLI de Flask reconoce la aplicación.
+    """
+    global _telemetry_ready
     logging.basicConfig(
         level=os.getenv("LOG_LEVEL", "INFO"),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    # Si existe la cadena de conexión de Application Insights, se activa la
-    # telemetría (solicitudes, dependencias, excepciones y logs).
+    # Las trazas HTTP del propio SDK de Azure son ruido en los registros.
+    logging.getLogger("azure").setLevel(logging.WARNING)
     conn = os.getenv("APPLICATIONINSIGHTS_CONNECTION_STRING")
-    if conn:
+    if conn and not _telemetry_ready:
         try:
             from azure.monitor.opentelemetry import configure_azure_monitor
 
-            configure_azure_monitor(connection_string=conn)
-            app.logger.info("Application Insights habilitado")
+            configure_azure_monitor(connection_string=conn, logger_name="app")
+            _telemetry_ready = True
+            log.info("Application Insights habilitado")
         except Exception as exc:  # pragma: no cover - solo en Azure
-            app.logger.warning("No se pudo iniciar Application Insights: %s", exc)
+            log.warning("No se pudo iniciar Application Insights: %s", exc)
 
 
 def _database_url() -> str:
@@ -47,8 +58,9 @@ def _version() -> str:
     return os.getenv("APP_VERSION", "local")
 
 
-def create_app(test_config: dict | None = None) -> Flask:
-    app = Flask(__name__)
+def create_app(test_config: dict | None = None) -> flask.Flask:
+    _configure_telemetry()
+    app = flask.Flask(__name__)
     app.config.update(
         SECRET_KEY=os.getenv("SECRET_KEY", "solo-para-desarrollo-local"),
         SQLALCHEMY_DATABASE_URI=_database_url(),
@@ -62,7 +74,6 @@ def create_app(test_config: dict | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
-    _configure_logging(app)
     db.init_app(app)
 
     from .cli import register_cli
